@@ -82,8 +82,14 @@ sudo ./start.sh -addr 0.0.0.0:8787 -proxy 127.0.0.1:8788
 
 ---
 
-## 维护与上游同步
+## 维护、Linux 实时调试与上游同步
 
+- **Linux 虚拟机实时调试与本地发布**（配合项目专属技能 `.agents/skills/artex-dev-deploy/SKILL.md`）：
+  ```bash
+  ./scripts/dev-linux.sh start     # 启动热重载调试栈：前端 :3000 (HMR) + 后端 :8792 (air)
+  ./scripts/dev-linux.sh stop      # 停止调试栈（不影响正式服务）
+  ./scripts/release-local.sh       # 编译内嵌单二进制并原子发布至正式 systemd 服务
+  ```
 - 同步账本与本地分叉清单见 [`docs/upstream-sync-ledger.md`](docs/upstream-sync-ledger.md)。
 - 拉取上游参考提交（仅只读 fetch，不做全量 merge）：
   ```bash

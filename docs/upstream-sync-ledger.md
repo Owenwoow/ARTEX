@@ -27,8 +27,8 @@ Agent 在评估任何上游变更前**必须先阅读本清单**，严禁让上�
    - 上游若新增 Agent 角色、Prompt 模板、英文锁死语句（如 `Write in English`）、报告字段或系统步骤文案，同步时必须同步补齐中文适配。
 2. **独立精简中文 README**
    - `README.md` 为本项目的精简中文安装与变更说明；上游对原版 `README.md` / `README.id.md` / `INSTALL*.md` 的纯文案修改默认跳过（除非涉及重要新参数或破坏性变更，再按需摘录核心条目）。
-3. **原生 Linux systemd 一键部署脚本**
-   - `scripts/deploy-systemd.sh` 为本项目新增，供小磁盘或原生主机直接部署，不与上游脚本冲突。
+3. **原生 Linux 部署、实时调试与项目专属开发技能**
+   - `scripts/deploy-systemd.sh`、`scripts/dev-linux.sh`、`scripts/release-local.sh`、`scripts/air.toml` 以及 `.agents/skills/artex-dev-deploy/` 为本项目自有开发运维资产，不与上游文件冲突。
 4. **同步机制与辅助脚本**
    - `docs/upstream-sync-ledger.md`、`scripts/check-upstream-zh.ps1`、`scripts/check-upstream-zh.sh` 属于本仓库自有资产。
 
