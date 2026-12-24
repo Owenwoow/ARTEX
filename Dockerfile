@@ -313,6 +313,7 @@ RUN npm install -g "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}" "@playwright/cli@
 # directory (server/execpriv_unix.go); the browsers installed above stay in root's
 # cache, which /root's 0711 lets the executor reach.
 ENV PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
+ENV ARTEX_OUTPUT_LANG=zh-CN
 WORKDIR /app
 # A passwd and group entry for the agent executor (the default -exec-uid and
 # -exec-gid, 10001). Agent processes and stdio MCP servers run as that uid, and

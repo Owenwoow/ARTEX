@@ -47,7 +47,7 @@ func (s *Server) startTaskEngine(t *Task) {
 		return
 	}
 	s.engine.emitActivity(t, db.Activity{Worker: "planner", Kind: "round",
-		Summary: "round 0 goal decomposition"})
+		Summary: loc("round 0 goal decomposition", "第 0 轮 · 目标拆解")})
 	goals, err := s.createGoals(ctx, t, func(r db.Activity) {
 		s.engine.emitActivity(t, r)
 	})
@@ -60,7 +60,7 @@ func (s *Server) startTaskEngine(t *Task) {
 			Worker:  "planner",
 			Kind:    "result",
 			IsError: true,
-			Summary: "Goal decomposition failed: " + err.Error(),
+			Summary: loc("Goal decomposition failed: ", "目标拆解失败：") + err.Error(),
 			Detail:  err.Error(),
 		})
 		if won, ferr := s.m.SetTaskStatusGuarded(t.ID, "failed", ""); ferr != nil {
@@ -267,12 +267,12 @@ func (s *Server) admitTaskWhen(t *Task, mode string, requirePaused, blockTimeout
 		// coordinator is already running.
 		s.engine.startDeadlineCoordinator(s.ctx, t)
 		if !wasQueued {
-			summary := fmt.Sprintf("Queued: concurrency limit %d reached; starts automatically once a slot frees up", limit)
+			summary := locf("Queued: concurrency limit %d reached; starts automatically once a slot frees up", "排队等待中：已达并发上限 %d，空出名额后自动启动", limit)
 			switch {
 			case !ready:
-				summary = "Queued: no runnable LLM configuration right now; starts automatically once one is available"
+				summary = loc("Queued: no runnable LLM configuration right now; starts automatically once one is available", "排队等待中：当前暂无可用大模型配置，恢复后自动启动")
 			case readyBacklog:
-				summary = "Queued: earlier tasks are already waiting; starts automatically in FIFO order"
+				summary = loc("Queued: earlier tasks are already waiting; starts automatically in FIFO order", "排队等待中：前方仍有等待任务，将按先后顺序自动启动")
 			}
 			s.engine.emitActivity(t, db.Activity{Worker: "system", Kind: "text", Summary: summary})
 		}
@@ -342,7 +342,7 @@ func (s *Server) reconcileConcurrency() {
 				continue
 			}
 			s.engine.emitActivity(task, db.Activity{Worker: "system", Kind: "text",
-				Summary: "Queued: no runnable LLM configuration right now; starts automatically once one is available"})
+				Summary: loc("Queued: no runnable LLM configuration right now; starts automatically once one is available", "排队等待中：当前暂无可用大模型配置，恢复后自动启动")})
 		}
 	}
 

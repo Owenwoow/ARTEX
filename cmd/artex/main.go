@@ -110,7 +110,18 @@ func flagWasSet(name string) bool {
 	return set
 }
 
+// initDefaultOutputLang activates Simplified Chinese by default for this
+// standalone Chinese-first distribution whenever ARTEX_OUTPUT_LANG is unset or
+// empty. Setting ARTEX_OUTPUT_LANG=en (or off) explicitly restores upstream
+// English output.
+func initDefaultOutputLang() {
+	if strings.TrimSpace(os.Getenv(agent.OutputLangEnv)) == "" {
+		_ = os.Setenv(agent.OutputLangEnv, "zh-CN")
+	}
+}
+
 func run() int {
+	initDefaultOutputLang()
 	var (
 		addr    = flag.String("addr", "127.0.0.1:8787", clihelp.T("HTTP listen address", "alamat HTTP untuk mendengarkan"))
 		dataDir = flag.String("data", filepath.Join(config.BaseDir(), "data"), clihelp.T("runtime data directory: traffic index, task files, transcripts (default: data/ next to the executable)", "direktori data runtime: indeks trafik, berkas tugas, transkrip (default: data/ di samping executable)"))

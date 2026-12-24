@@ -14,6 +14,8 @@ set -u
 
 cd "$(dirname "$0")" || exit 1
 
+export ARTEX_OUTPUT_LANG="${ARTEX_OUTPUT_LANG:-zh-CN}"
+
 BIN=./artex
 [ -x "$BIN" ] || { echo "[artex] executable $BIN not found" >&2; exit 1; }
 

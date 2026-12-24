@@ -258,7 +258,7 @@ func Markdown(in Input) string {
 		if i > 0 {
 			b.WriteString(s.AssetsSep)
 		}
-		fmt.Fprintf(&b, "%s %d", t, in.AssetCounts[t])
+		fmt.Fprintf(&b, "%s %d", s.formatAssetType(t), in.AssetCounts[t])
 	}
 	b.WriteString("\n\n")
 	if len(fs) > 0 {
@@ -290,7 +290,8 @@ func Markdown(in Input) string {
 	if c := in.Coverage; c != nil {
 		b.WriteString(s.CoverageGapsHeading)
 		if c.Completeness != nil {
-			fmt.Fprintf(&b, s.CompletenessFmt, c.Completeness.State, c.Completeness.Caveat)
+			state, caveat := s.formatCompleteness(c.Completeness)
+			fmt.Fprintf(&b, s.CompletenessFmt, state, caveat)
 		}
 		fmt.Fprintf(&b, s.LedgerCountsFmt, len(c.Entries), len(c.Gaps))
 		for i, g := range c.Gaps {
@@ -298,7 +299,7 @@ func Markdown(in Input) string {
 				fmt.Fprintf(&b, s.MoreGapsFmt, len(c.Gaps)-reportMaxGaps)
 				break
 			}
-			fmt.Fprintf(&b, "- %s\n", g)
+			fmt.Fprintf(&b, "- %s\n", s.formatCoverageGap(g))
 		}
 		b.WriteString("\n")
 	}

@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -106,7 +105,7 @@ func captureRunSession(ctx context.Context, s *agentcore.Session, input string, 
 				rec(activityWithUsage(db.Activity{Kind: "result", IsError: false, Summary: firstLine(sum, 400), Detail: detail}, lastUsage))
 				return finalText, reason, ctx.Err()
 			}
-			rec(activityWithUsage(db.Activity{Kind: "result", IsError: true, Summary: "execution error: " + err.Error(), Detail: err.Error()}, lastUsage))
+			rec(activityWithUsage(db.Activity{Kind: "result", IsError: true, Summary: loc("execution error: ", "执行出错：") + err.Error(), Detail: err.Error()}, lastUsage))
 			return finalText, reason, err
 		}
 		switch ev.Kind {
@@ -151,7 +150,7 @@ func captureRunSession(ctx context.Context, s *agentcore.Session, input string, 
 						if fid, rerr := gateHooks.RecordGateConstant(gRec); rerr == nil && fid > 0 {
 							rec(db.Activity{
 								Kind:    "text",
-								Summary: fmt.Sprintf("Recorded gate_constant fact #%d on %s%s (HTTP %d across %d probes)", fid, gRec.Host, gRec.Path, gRec.Status, gRec.SampleCount),
+								Summary: locf("Recorded gate_constant fact #%d on %s%s (HTTP %d across %d probes)", "已记录恒定响应事实 #%d：%s%s（HTTP %d，连续 %d 次探测结果一致）", fid, gRec.Host, gRec.Path, gRec.Status, gRec.SampleCount),
 							})
 						}
 					}

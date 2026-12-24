@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -57,6 +58,38 @@ func normalizeOutputLang(raw string) string {
 
 func isChineseOutput() bool {
 	return OutputLang() == "zh-CN"
+}
+
+func loc(en, zh string) string {
+	if isChineseOutput() {
+		return zh
+	}
+	return en
+}
+
+func locf(enFmt, zhFmt string, args ...any) string {
+	if isChineseOutput() {
+		return fmt.Sprintf(zhFmt, args...)
+	}
+	return fmt.Sprintf(enFmt, args...)
+}
+
+func planningStateLabel(state string) string {
+	if !isChineseOutput() {
+		return state
+	}
+	switch strings.ToLower(strings.TrimSpace(state)) {
+	case "active":
+		return "运行中"
+	case "retrying":
+		return "重试中"
+	case "stalled":
+		return "已停滞"
+	case "needs_attention":
+		return "需人工关注"
+	default:
+		return state
+	}
 }
 
 // applyLanguageOverride neutralizes explicit English-only clauses in upstream

@@ -1463,12 +1463,19 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 				if won, err := e.m.CompleteTaskIfGoalsSettled(t.ID); err != nil {
 					log.Printf("[goalless] task %s failed to settle into done: %v", t.ID, err)
 				} else if won {
-					summary := "All goals have been met, the direct-injected intents have finished executing, and the task is over"
+					summary := loc(
+						"All goals have been met, the direct-injected intents have finished executing, and the task is over",
+						"所有目标已达成，直接注入的意图均已执行完毕，任务结束",
+					)
 					// An operator-waived goal is settled, not met. Saying "all goals met"
 					// would hide that a human signed off on the remaining work, which is
 					// exactly the audit trail this waiver path exists to keep honest.
 					if waived, werr := t.Store.CountAbandonedGoals(); werr == nil && waived > 0 {
-						summary = fmt.Sprintf("%d goal(s) were settled by operator sign-off (waived) rather than met; the direct-injected intents have finished executing, and the task is over", waived)
+						summary = locf(
+							"%d goal(s) were settled by operator sign-off (waived) rather than met; the direct-injected intents have finished executing, and the task is over",
+							"%d 个目标经操作员豁免签核结案，直接注入的意图均已执行完毕，任务结束",
+							waived,
+						)
 					}
 					e.emitActivity(t, db.Activity{Worker: "system", Kind: "text", Summary: summary})
 				} else {
@@ -1520,7 +1527,7 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		// round marker: each Plan() is one planner round; emit a boundary so the
 		// UI can separate rounds in the transcript (kind='round').
 		e.emitActivity(t, db.Activity{Worker: "planner", Kind: "round",
-			Summary: fmt.Sprintf("Planning round %d", e.nextPlannerRound(t.ID))})
+			Summary: locf("Planning round %d", "第 %d 轮规划", e.nextPlannerRound(t.ID))})
 		// what fired this round (worker done / finding; may be several — debounce
 		// coalesces a burst; empty for time/heartbeat wakes).
 		triggers := t.drainTriggers()
@@ -2053,7 +2060,10 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 				Worker:  name,
 				Kind:    "result",
 				IsError: false,
-				Summary: "(autonomous pivot: value sweep loop detected; intent exhausted so planner can switch approach)",
+				Summary: loc(
+					"(autonomous pivot: value sweep loop detected; intent exhausted so planner can switch approach)",
+					"（自动转向：检测到参数值扫描循环，当前意图已标记耗尽，交由规划器切换思路）",
+				),
 			})
 			e.touch(t.ID)
 			t.Notify()
@@ -2083,7 +2093,10 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 				Worker:  name,
 				Kind:    "result",
 				IsError: false,
-				Summary: "(autonomous pivot: repeated poll loop detected; intent exhausted so planner can switch approach)",
+				Summary: loc(
+					"(autonomous pivot: repeated poll loop detected; intent exhausted so planner can switch approach)",
+					"（自动转向：检测到重复轮询循环，当前意图已标记耗尽，交由规划器切换思路）",
+				),
 			})
 			e.touch(t.ID)
 			t.Notify()
@@ -2119,7 +2132,11 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 				Worker:  name,
 				Kind:    "result",
 				IsError: false,
-				Summary: "(autonomous pivot: failure loop on " + subject + "; intent exhausted so planner can switch approach)",
+				Summary: locf(
+					"(autonomous pivot: failure loop on %s; intent exhausted so planner can switch approach)",
+					"（自动转向：检测到 %s 重复失败循环，当前意图已标记耗尽，交由规划器切换思路）",
+					subject,
+				),
 			})
 			e.touch(t.ID)
 			t.Notify()
@@ -2352,8 +2369,14 @@ func (e *Engine) statefulGuardForTask() *intercept.StatefulTargetGuard {
 }
 
 func (e *Engine) emitPollLoopOperatorHandoff(t *Task, workerName string, intentID int64) {
-	q := "Repeated identical read-only polls detected (target state appears unchanged or waiting for an external reset). Please reset/restart the instance and reply with the new base URL or instructions to continue."
-	text := "OPERATOR INPUT REQUESTED: " + q + " (this intent is pausing; reply here to resume it with your answer)"
+	q := loc(
+		"Repeated identical read-only polls detected (target state appears unchanged or waiting for an external reset). Please reset/restart the instance and reply with the new base URL or instructions to continue.",
+		"检测到连续重复的只读轮询（目标状态未变化或等待外部重置）。请重置/重启目标实例，并回复新的访问地址或后续指示以继续。",
+	)
+	text := loc(
+		"OPERATOR INPUT REQUESTED: "+q+" (this intent is pausing; reply here to resume it with your answer)",
+		"需要操作员介入："+q+"（当前意图已暂停，在此回复即可携带指示继续执行）",
+	)
 	act := askOperatorActivity(text, nil, targetDerivedHosts(q, goalTargets(t.Goal)))
 	act.NodeID = &intentID
 	act.Worker = workerName
@@ -2364,8 +2387,11 @@ func (e *Engine) emitPollLoopOperatorHandoff(t *Task, workerName string, intentI
 		Worker:  workerName,
 		Kind:    "result",
 		IsError: false,
-		Summary: "(paused for operator input: " + agent.AbortOperatorHandoff.Short + "; waiting for operator reply)",
-		Detail:  agent.AbortOperatorHandoff.Text,
+		Summary: loc(
+			"(paused for operator input: "+agent.AbortOperatorHandoff.Short+"; waiting for operator reply)",
+			"（已暂停等待操作员回复："+agent.AbortOperatorHandoff.Short+"）",
+		),
+		Detail: agent.AbortOperatorHandoff.Text,
 	})
 }
 
@@ -2376,12 +2402,18 @@ func (e *Engine) emitPollLoopOperatorHandoff(t *Task, workerName string, intentI
 // leaves no phantom activity. ferr may be nil when the failure detail did not
 // survive to the settle path; the question then stays generic.
 func (e *Engine) emitFailLoopOperatorHandoff(t *Task, workerName string, intentID int64, ferr *agent.FailLoopError) {
-	subject := "a tool call"
+	subject := loc("a tool call", "某工具调用")
 	if ferr != nil && ferr.Tool != "" {
-		subject = fmt.Sprintf("the %q tool call", ferr.Tool)
+		subject = locf("the %q tool call", "工具 %q 调用", ferr.Tool)
 	}
-	q := "Repeated identical failure detected: " + subject + " kept returning the same error for the same input, so retrying it again cannot change the outcome. Please reply with guidance to continue (skip that call, change approach, or confirm the intent is complete)."
-	text := "OPERATOR INPUT REQUESTED: " + q + " (this intent is pausing; reply here to resume it with your answer)"
+	q := loc(
+		"Repeated identical failure detected: "+subject+" kept returning the same error for the same input, so retrying it again cannot change the outcome. Please reply with guidance to continue (skip that call, change approach, or confirm the intent is complete).",
+		"检测到重复的相同失败："+subject+" 在相同输入下持续返回同一错误，继续重试无法改变结果。请回复指示（跳过该调用、切换思路或确认当前意图已完成）。",
+	)
+	text := loc(
+		"OPERATOR INPUT REQUESTED: "+q+" (this intent is pausing; reply here to resume it with your answer)",
+		"需要操作员介入："+q+"（当前意图已暂停，在此回复即可携带指示继续执行）",
+	)
 	act := askOperatorActivity(text, nil, targetDerivedHosts(q, goalTargets(t.Goal)))
 	act.NodeID = &intentID
 	act.Worker = workerName
@@ -2392,14 +2424,24 @@ func (e *Engine) emitFailLoopOperatorHandoff(t *Task, workerName string, intentI
 		Worker:  workerName,
 		Kind:    "result",
 		IsError: false,
-		Summary: "(paused for operator input: " + agent.AbortOperatorHandoff.Short + "; failure loop on " + subject + " — waiting for operator reply)",
-		Detail:  agent.AbortOperatorHandoff.Text,
+		Summary: locf(
+			"(paused for operator input: %s; failure loop on %s — waiting for operator reply)",
+			"（已暂停等待操作员回复：%s；%s 出现重复失败循环）",
+			agent.AbortOperatorHandoff.Short, subject,
+		),
+		Detail: agent.AbortOperatorHandoff.Text,
 	})
 }
 
 func (e *Engine) emitSweepLoopOperatorHandoff(t *Task, workerName string, intentID int64) {
-	q := "Value sweep loop detected: repeated probes returned identical HTTP responses across different inputs and a gate_constant fact was recorded. Please verify target state or supply new credentials/instructions, or let the planner switch hypothesis class."
-	text := "OPERATOR INPUT REQUESTED: " + q + " (this intent is pausing; reply here to resume it with your answer)"
+	q := loc(
+		"Value sweep loop detected: repeated probes returned identical HTTP responses across different inputs and a gate_constant fact was recorded. Please verify target state or supply new credentials/instructions, or let the planner switch hypothesis class.",
+		"检测到参数值扫描循环：多次不同输入均返回相同 HTTP 响应，已记录 gate_constant 事实。请核实目标状态、提供新凭据或指示，或交由规划器切换假设方向。",
+	)
+	text := loc(
+		"OPERATOR INPUT REQUESTED: "+q+" (this intent is pausing; reply here to resume it with your answer)",
+		"需要操作员介入："+q+"（当前意图已暂停，在此回复即可携带指示继续执行）",
+	)
 	act := askOperatorActivity(text, nil, targetDerivedHosts(q, goalTargets(t.Goal)))
 	act.NodeID = &intentID
 	act.Worker = workerName
@@ -2410,8 +2452,11 @@ func (e *Engine) emitSweepLoopOperatorHandoff(t *Task, workerName string, intent
 		Worker:  workerName,
 		Kind:    "result",
 		IsError: false,
-		Summary: "(paused for operator input: " + agent.AbortOperatorHandoff.Short + "; gate_constant recorded — awaiting planner/operator pivot)",
-		Detail:  agent.AbortOperatorHandoff.Text,
+		Summary: loc(
+			"(paused for operator input: "+agent.AbortOperatorHandoff.Short+"; gate_constant recorded — awaiting planner/operator pivot)",
+			"（已暂停等待操作员回复："+agent.AbortOperatorHandoff.Short+"；已记录恒定响应事实，等待转向）",
+		),
+		Detail: agent.AbortOperatorHandoff.Text,
 	})
 }
 

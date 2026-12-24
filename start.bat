@@ -15,6 +15,8 @@ rem   other  crash             -> rerun after backoff (1->2->4... up to 60 secon
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
+if not defined ARTEX_OUTPUT_LANG set "ARTEX_OUTPUT_LANG=zh-CN"
+
 set "BIN=artex.exe"
 if not exist "%BIN%" (
 	echo [artex] executable %BIN% not found 1>&2

@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log"
 	"strconv"
 	"sync"
@@ -488,9 +487,17 @@ func (e *Engine) settleTaskMarked(ctx context.Context, t *Task, budget bool, own
 	}
 	status, won, err := e.m.SettleTaskTerminal(t.ID, met, endReason)
 	if budget && won && t.Store != nil {
-		summary := "Task run budget exhausted: forced wrap-up done, task stopped (final state " + status + ")"
+		summary := locf(
+			"Task run budget exhausted: forced wrap-up done, task stopped (final state %s)",
+			"任务运行预算已耗尽：强制收尾完成，任务已停止（最终状态：%s）",
+			status,
+		)
 		if hardBudget {
-			summary = "Task run budget exhausted beyond wrap-up reserve: skipped final planner round, task stopped (final state " + status + ")"
+			summary = locf(
+				"Task run budget exhausted beyond wrap-up reserve: skipped final planner round, task stopped (final state %s)",
+				"任务预算超出收尾预留额度：已跳过最终规划轮次，任务已停止（最终状态：%s）",
+				status,
+			)
 		}
 		e.emitActivity(t, db.Activity{Worker: "system", Kind: "text", Summary: summary})
 	}
@@ -539,9 +546,9 @@ func (e *Engine) runFinalPlannerRound(ctx context.Context, t *Task, budget bool,
 	// Independent ctx (not wired to execCancel, so a pause/hard cancel cannot interrupt this
 	// final round), with Final injecting the task-timeout words.
 	fctx := e.finalPlannerRoundCtx(ctx, t, budget, ledger)
-	label := "task timeout settle"
+	label := loc("task timeout settle", "任务超时结算")
 	if budget {
-		label = "task budget settle"
+		label = loc("task budget settle", "任务预算结算")
 	}
 	if !e.beginTaskOperation(t.ID) {
 		return false
@@ -549,7 +556,7 @@ func (e *Engine) runFinalPlannerRound(ctx context.Context, t *Task, budget bool,
 	defer e.decInflight(t.ID)
 	emit := func(r db.Activity) { e.emitActivity(t, r) }
 	e.emitActivity(t, db.Activity{Worker: "planner", Kind: "round",
-		Summary: fmt.Sprintf("%s · final judgment (round %d)", label, e.nextPlannerRound(t.ID))})
+		Summary: locf("%s · final judgment (round %d)", "%s · 最终判定（第 %d 轮）", label, e.nextPlannerRound(t.ID))})
 	tTaskID, _ := strconv.ParseInt(t.ID, 10, 64)
 	// The final round judges, it does not explore: a gated call never waits here.
 	fctx = e.plannerGateContext(fctx, t, 0)

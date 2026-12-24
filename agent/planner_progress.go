@@ -166,7 +166,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 				emit(db.Activity{
 					Worker:  "planner",
 					Kind:    "text",
-					Summary: fmt.Sprintf("Frontier completeness gate vetoed early stop (%d uncovered blind spots); retrying once", len(veto.Spots)),
+					Summary: locf("Frontier completeness gate vetoed early stop (%d uncovered blind spots); retrying once", "覆盖完整性门禁拦截了提前结束（仍有 %d 个未覆盖盲区），自动重试一次", len(veto.Spots)),
 					Detail:  veto.Payload,
 				})
 			}
@@ -178,7 +178,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 			break
 		}
 		if emit != nil {
-			emit(db.Activity{Worker: "planner", Kind: "text", IsError: true, Summary: "Empty planning round detected; retrying once with the observed queue and tool failures", Detail: err.Error()})
+			emit(db.Activity{Worker: "planner", Kind: "text", IsError: true, Summary: loc("Empty planning round detected; retrying once with the observed queue and tool failures", "检测到空规划轮次，将携带当前队列与工具报错自动重试一次"), Detail: err.Error()})
 		}
 		triggers = append(append([]TriggerEvent(nil), triggers...), TriggerEvent{Kind: "planning_recovery", Detail: err.Error()})
 		if empty.FrontierGatePayload != "" {
@@ -243,7 +243,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 			return false, reason, errors.Join(err, readErr)
 		}
 		raw, _ := json.Marshal(progress)
-		emit(db.Activity{Worker: "planner", Kind: "text", IsError: true, Summary: "Planning " + progress.State + ": goal unfinished and no executable work; " + err.Error(), Detail: string(raw)})
+		emit(db.Activity{Worker: "planner", Kind: "text", IsError: true, Summary: locf("Planning %s: goal unfinished and no executable work; %s", "规划状态（%s）：目标尚未完成且暂无可执行工作；%s", planningStateLabel(progress.State), err.Error()), Detail: string(raw)})
 	}
 	return false, reason, err
 }

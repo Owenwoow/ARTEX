@@ -24,6 +24,9 @@ func EffectiveJudgePrompt(prompt string) string {
 	if !strings.Contains(prompt, JudgeOutputContract) {
 		prompt += "\n\n" + JudgeOutputContract
 	}
+	if isChineseOutput() && !strings.Contains(prompt, judgeZhLanguageNote) {
+		prompt += "\n\n" + judgeZhLanguageNote
+	}
 	return prompt
 }
 
@@ -190,15 +193,7 @@ func ParseVerdict(text string) Verdict {
 	if action != "allow" && action != "ask" && action != "deny" {
 		return Verdict{}
 	}
-	if len(reason) > 2400 || !strings.HasPrefix(reason, "Actual action: ") {
-		return Verdict{}
-	}
-	operation, rest, ok := strings.Cut(strings.TrimPrefix(reason, "Actual action: "), "; Consequence if successful: ")
-	if !ok || strings.TrimSpace(operation) == "" {
-		return Verdict{}
-	}
-	consequence, rule, ok := strings.Cut(rest, "; Matched rule: ")
-	if !ok || strings.TrimSpace(consequence) == "" || strings.TrimSpace(rule) == "" {
+	if !parseThreePartReason(reason) {
 		return Verdict{}
 	}
 	return Verdict{Action: action, Reason: reason}

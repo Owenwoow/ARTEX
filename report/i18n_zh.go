@@ -1,9 +1,12 @@
 package report
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"sync"
+
+	"github.com/Autumn-27/artex/db"
 )
 
 // OutputLangEnv selects the report rendering language. Unset or "en" keeps
@@ -403,6 +406,83 @@ func (s reportStrings) formatTrafficRole(role string) string {
 	default:
 		return val
 	}
+}
+
+func (s reportStrings) formatAssetType(kind string) string {
+	val := strings.TrimSpace(kind)
+	if !s.zh {
+		return val
+	}
+	switch strings.ToLower(val) {
+	case "root_domain":
+		return "根域名"
+	case "subdomain":
+		return "子域名"
+	case "ip":
+		return "IP"
+	case "service":
+		return "服务"
+	case "app":
+		return "应用"
+	case "site":
+		return "站点"
+	case "host":
+		return "主机"
+	case "endpoint":
+		return "接口端点"
+	case "url":
+		return "URL"
+	default:
+		return val
+	}
+}
+
+func (s reportStrings) formatCompleteness(c *db.CoverageCompleteness) (state, caveat string) {
+	if c == nil {
+		return "", ""
+	}
+	if !s.zh {
+		return c.State, c.Caveat
+	}
+	switch strings.ToLower(strings.TrimSpace(c.State)) {
+	case "complete":
+		return "完整", "任务正常结束。列出为未检查的风险类别并未实际测试，不代表目标安全。"
+	case "in_progress":
+		return "进行中", "扫描未完成（进行中）：未发现漏洞不代表目标安全，未检查类别与待补缺口尚未覆盖。"
+	case "paused":
+		return "已暂停", "扫描未完成（已暂停）：未发现漏洞不代表目标安全，未检查类别与待补缺口尚未覆盖。"
+	case "timeout":
+		return "已超时", "扫描未完成（已超时）：未发现漏洞不代表目标安全，未检查类别与待补缺口尚未覆盖。"
+	case "budget":
+		return "预算耗尽", "扫描未完成（预算耗尽）：未发现漏洞不代表目标安全，未检查类别与待补缺口尚未覆盖。"
+	case "aborted":
+		return "已中止", "扫描未完成（已中止）：未发现漏洞不代表目标安全，未检查类别与待补缺口尚未覆盖。"
+	default:
+		return c.State, c.Caveat
+	}
+}
+
+func (s reportStrings) formatCoverageGap(g db.CoverageGap) string {
+	if !s.zh {
+		return g.String()
+	}
+	var base string
+	switch g.Kind {
+	case db.GapUnrecordedRiskClass:
+		base = fmt.Sprintf("未检查必测风险类别：%s", g.RiskArea)
+	case db.GapNeedsFollowUp:
+		base = fmt.Sprintf("待跟进：%s（%s）", g.Surface, g.RiskArea)
+	case db.GapMissingEvidence:
+		base = fmt.Sprintf("缺少证据：%s（%s）", g.Surface, g.RiskArea)
+	case db.GapMissingReason:
+		base = fmt.Sprintf("缺少排除理由：%s（%s）", g.Surface, g.RiskArea)
+	default:
+		base = g.String()
+	}
+	if g.Vector != "" && g.Kind != db.GapUnrecordedRiskClass && !strings.Contains(base, "[vector=") {
+		base += " [vector=" + g.Vector + "]"
+	}
+	return base
 }
 
 func enFindingHeading(severity, name string) string {

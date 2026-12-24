@@ -44,15 +44,23 @@ func TestChineseMarkdownAndExports(t *testing.T) {
 		Title:       "目标站点安全测试",
 		Goal:        "验证核心业务接口风险",
 		GeneratedAt: now,
-		AssetCounts: map[string]int{"site": 2, "endpoint": 5},
+		AssetCounts: map[string]int{"root_domain": 1, "site": 2, "endpoint": 5},
 		Findings:    []*db.Node{{ID: 10, Payload: payload}},
-		Quality:     quality,
+		Coverage: &db.CoverageLedger{
+			Entries:      []db.CoverageEntry{{Surface: "/api/search", RiskArea: "sqli", Outcome: db.OutcomeNeedsFollowUp}},
+			Gaps:         []db.CoverageGap{{Kind: db.GapUnrecordedRiskClass, RiskArea: "ssrf"}, {Kind: db.GapNeedsFollowUp, Surface: "/api/search", RiskArea: "sqli", Vector: "http:get"}},
+			Completeness: &db.CoverageCompleteness{Complete: false, State: "timeout", Caveat: "Incomplete scan"},
+		},
+		Quality: quality,
 	})
 	for _, want := range []string{
 		"# 渗透测试报告 — 目标站点安全测试",
 		"- **任务目标**：验证核心业务接口风险",
 		"## 摘要",
 		"- 确认发现：**1** 个",
+		"根域名 1",
+		"站点 2",
+		"接口端点 5",
 		"| 严重等级 | 数量 |",
 		"| 高危 | 1 |",
 		"## 漏洞发现",
@@ -65,6 +73,10 @@ func TestChineseMarkdownAndExports(t *testing.T) {
 		"> **报告已过期**",
 		"**详细报告：**",
 		"#### 概述",
+		"## 覆盖率缺口",
+		"- **覆盖完整性**：已超时。",
+		"- 未检查必测风险类别：ssrf",
+		"- 待跟进：/api/search（sqli） [vector=http:get]",
 	} {
 		if !strings.Contains(taskMD, want) {
 			t.Errorf("zh-CN task Markdown missing %q:\n%s", want, taskMD)

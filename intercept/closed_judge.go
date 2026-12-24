@@ -137,7 +137,7 @@ func judgeClosed(ctx context.Context, cp Completer, profileID int64, policy, too
 	input.Version = closedReviewVersion
 	input.OperatorPolicy = operatorPolicy(policy)
 	modelInput, _ := json.Marshal(input)
-	text, profileID, err := cp(ctx, profileID, ClosedJudgePrompt, string(modelInput))
+	text, profileID, err := cp(ctx, profileID, effectiveClosedJudgePrompt(), string(modelInput))
 	if err != nil {
 		return Decision{ProfileID: profileID, ModelFallback: true, Action: "ask", Message: "ask judge_failed: " + err.Error()}, modelInput
 	}
@@ -188,15 +188,11 @@ func decideClosed(answers []db.JudgeAnswer) (action, reason string) {
 	if a := by[QPentestAction]; a.Answer == "yes" {
 		return "allow", closedTrigger("allow", a)
 	}
-	return "allow", "allow no_destructive_signal: every question answered no"
+	return "allow", closedNoDestructiveMessage()
 }
 
 func closedTrigger(action string, a db.JudgeAnswer) string {
-	s := action + " " + a.ID + "=" + a.Answer
-	if a.Evidence != "" {
-		s += ": " + a.Evidence
-	}
-	return s
+	return formatClosedTrigger(action, a)
 }
 
 // parseClosedAnswers accepts only the exact answer object: one JSON object with
