@@ -90,18 +90,25 @@ sudo rsync -a --delete --chown=root:root --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,F
 sudo rsync -a --delete --chown=root:root --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r "${REPO_DIR}/wordlists/" "${INSTALL_DIR}/wordlists/"
 
 info "Restarting ${SERVICE}..."
+rm -f /tmp/artex-release-health.json
 sudo systemctl restart "${SERVICE}"
+sleep 2
+HEALTH_OK=0
 for _ in $(seq 1 15); do
-  if curl -fsS -m 2 "http://127.0.0.1:${SERVICE_PORT}/api/health" >/tmp/artex-release-health.json 2>/dev/null; then
+  if resp="$(curl -fsS -m 2 "http://127.0.0.1:${SERVICE_PORT}/api/health" 2>/dev/null)" && printf '%s' "$resp" | grep -q '"ok":true'; then
+    printf '%s\n' "$resp"
+    HEALTH_OK=1
     break
   fi
   sleep 1
 done
 
-[ -f /tmp/artex-release-health.json ] || die "${SERVICE} health check failed on :${SERVICE_PORT}"
-cat /tmp/artex-release-health.json
-echo ""
-rm -f /tmp/artex-release-health.json
+[ "${HEALTH_OK}" = "1" ] || die "${SERVICE} health check failed on :${SERVICE_PORT} (check ${INSTALL_DIR}/${SERVICE}.log)"
+
+# Confirm the process stays up and is not crash-looping under start.sh
+sleep 2
+curl -fsS -m 2 "http://127.0.0.1:${SERVICE_PORT}/api/health" | grep -q '"ok":true' \
+  || die "${SERVICE} failed stability re-check on :${SERVICE_PORT} (check ${INSTALL_DIR}/${SERVICE}.log)"
 
 systemctl is-active "${SERVICE}" >/dev/null || die "${SERVICE} is not active"
 sudo tail -n 25 "${INSTALL_DIR}/${SERVICE}.log" | grep -E 'version|isolation|listening' | tail -n 4 || true
