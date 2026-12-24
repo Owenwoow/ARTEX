@@ -122,6 +122,9 @@ func TestWorkerCachePrefixPreservedWithChineseOverlay(t *testing.T) {
 	if s1 != s2 {
 		t.Fatalf("worker staticPart differs across sibling intents")
 	}
+	if d1 == d2 {
+		t.Fatalf("worker dynamicHead unexpectedly identical across sibling intents")
+	}
 
 	on1, bound1 := assembleWorkerSystem(s1, d1, def, true)
 	off1, _ := assembleWorkerSystem(s1, d1, def, false)
