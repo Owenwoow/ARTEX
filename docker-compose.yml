@@ -107,6 +107,8 @@ services:
       ARTEX_DNSLOG_POLL_INTERVAL: ${ARTEX_DNSLOG_POLL_INTERVAL:-}
       # Noise profile for target requests: off (default) | quiet | balanced | aggressive.
       ARTEX_NOISE_PROFILE: ${ARTEX_NOISE_PROFILE:-}
+      # Output language for agents, reports, and side Q&A: zh-CN | en (empty = upstream English).
+      ARTEX_OUTPUT_LANG: ${ARTEX_OUTPUT_LANG:-zh-CN}
       ARTEX_TARGET_USER_AGENT: ${ARTEX_TARGET_USER_AGENT:-}
       # Slow down on a host that answers with rate limits (default on; off to disable).
       ARTEX_TARGET_BACKOFF: ${ARTEX_TARGET_BACKOFF:-}
