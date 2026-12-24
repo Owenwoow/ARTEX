@@ -102,11 +102,12 @@ func qualityFromDBFinding(f *db.DBFinding) Quality {
 // Keep the explanation alongside the verification result, ahead of any long
 // evidence block. The traffic section, when present, supplies its own count.
 func writeAssessment(b *strings.Builder, q Quality, evidence, level string, showCount bool) {
-	fmt.Fprintf(b, "%s Verification and confidence\n\n", level)
+	s := activeReportStrings()
+	fmt.Fprintf(b, s.AssessmentHeadingFmt, level)
 	b.WriteString(qualityBullets(q, showCount))
 	b.WriteString(qualityNarrative(q))
 	if strings.TrimSpace(evidence) != "" {
-		fmt.Fprintf(b, "%s Evidence\n\n%s\n", level, fencedBlock(evidence))
+		fmt.Fprintf(b, s.EvidenceHeadingFmt, level, fencedBlock(evidence))
 	}
 }
 
@@ -115,31 +116,32 @@ func writeAssessment(b *strings.Builder, q Quality, evidence, level string, show
 // traffic section can supply the count. Missing and unreadable records have
 // no known proof level or traffic count.
 func qualityBullets(q Quality, showCount bool) string {
+	s := activeReportStrings()
 	var b strings.Builder
 	// A failed lookup is not an absence: say the fields could not be read, and say
 	// nothing else. A DB error must never turn into a claim about the finding.
 	if q.Unavailable {
-		b.WriteString("- **Verification**: unknown (quality lookup failed — proof strength unavailable)\n\n")
+		b.WriteString(s.QualityUnavailable)
 		return b.String()
 	}
 	if q.Missing {
-		b.WriteString("- **Verification**: not assessed (no finding record — quality fields unavailable)\n\n")
+		b.WriteString(s.QualityMissing)
 		return b.String()
 	}
 	if q.RecordID > 0 {
-		fmt.Fprintf(&b, "- **Finding record**: #%d\n", q.RecordID)
+		fmt.Fprintf(&b, s.FindingRecordFmt, q.RecordID)
 	}
-	fmt.Fprintf(&b, "- **Verification**: %s\n", verificationLabel(q.Verification))
-	fmt.Fprintf(&b, "- **PoE level**: %d\n", q.PoE)
+	fmt.Fprintf(&b, s.VerificationLineFmt, verificationLabel(q.Verification))
+	fmt.Fprintf(&b, s.PoELevelFmt, q.PoE)
 	if showCount {
 		if q.TrafficCount > 0 {
-			fmt.Fprintf(&b, "- **Proof**: %d bound traffic exchange(s)\n", q.TrafficCount)
+			fmt.Fprintf(&b, s.ProofTrafficCountFmt, q.TrafficCount)
 		} else {
-			b.WriteString("- **Proof**: no bound traffic evidence\n")
+			b.WriteString(s.ProofNoTraffic)
 		}
 	}
 	if note := oneLine(q.VerificationNote); note != "" {
-		fmt.Fprintf(&b, "- **Verification note**: %s\n", note)
+		fmt.Fprintf(&b, s.VerificationNoteFmt, note)
 	}
 	b.WriteString("\n")
 	return b.String()
@@ -152,12 +154,13 @@ func qualityNarrative(q Quality) string {
 	if q.Missing || q.Unavailable {
 		return ""
 	}
+	s := activeReportStrings()
 	var b strings.Builder
 	if strings.TrimSpace(q.ConfidenceRationale) != "" {
-		fmt.Fprintf(&b, "**Confidence rationale**:\n\n%s\n\n", q.ConfidenceRationale)
+		fmt.Fprintf(&b, s.ConfidenceRationaleFmt, q.ConfidenceRationale)
 	}
 	if strings.TrimSpace(q.Counterevidence) != "" {
-		fmt.Fprintf(&b, "**Counterevidence**:\n\n%s\n\n", q.Counterevidence)
+		fmt.Fprintf(&b, s.CounterevidenceFmt, q.Counterevidence)
 	}
 	return b.String()
 }
@@ -170,7 +173,7 @@ func staleReportNotice(stale bool) string {
 	if !stale {
 		return ""
 	}
-	return "> **Outdated report** — The evidence has changed; the detailed report needs updating.\n\n"
+	return activeReportStrings().StaleReportNotice
 }
 
 // Only fold a redundant opening title. A different heading, internal headings,
@@ -178,7 +181,7 @@ func staleReportNotice(stale bool) string {
 func reportBody(body, name, severity string) string {
 	first, rest, _ := strings.Cut(strings.TrimLeft(body, "\r\n"), "\n")
 	title := strings.TrimSuffix(first, "\r")
-	if title == "# "+name || title == "# "+findingHeading(severity, name) {
+	if title == "# "+name || title == "# "+findingHeading(severity, name) || title == "# "+enFindingHeading(severity, name) {
 		return strings.TrimLeft(rest, "\r\n")
 	}
 	return body
@@ -242,7 +245,7 @@ func detailedReportShaped(body, heading string, limit int, shape func(string) st
 			cut = shape(cut)
 		}
 		return heading + "\n\n" + cut +
-			fmt.Sprintf("\n\n_Detailed report truncated at %d KiB; read the full text from the finding record._\n\n", limit>>10)
+			fmt.Sprintf(activeReportStrings().TruncatedNoticeFmt, limit>>10)
 	}
 	if shape != nil {
 		s = shape(s)
@@ -294,17 +297,18 @@ func unclosedFence(s string) string {
 // unrecognised value is printed verbatim instead of hidden, so a new state can
 // never silently disappear from a report.
 func verificationLabel(s string) string {
+	labels := activeReportStrings()
 	switch s {
 	case "", db.VerificationUnverified:
-		return "Unverified"
+		return labels.VerifUnverified
 	case db.VerificationVerified:
-		return "Verified"
+		return labels.VerifVerified
 	case db.VerificationBlocked:
-		return "Blocked"
+		return labels.VerifBlocked
 	case db.VerificationNotAssessed:
-		return "Not assessed"
+		return labels.VerifNotAssessed
 	case db.VerificationFalsePositive:
-		return "False positive"
+		return labels.VerifFalsePositive
 	}
 	return s
 }
