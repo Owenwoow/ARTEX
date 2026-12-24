@@ -125,7 +125,7 @@ func (d Dreamer) Reflect(ctx context.Context, snapshot DreamerSnapshot) (*Dreame
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	msg, stop, usage, err := d.Provider.Complete(ctx, llm.CompletionRequest{
-		System:    []string{dreamerSystem},
+		System:    []string{dreamerSystem + languageDreamerSuffix()},
 		Messages:  []llm.Message{llm.UserText(env.intro() + "\n" + env.wrap("dreamer_sources", string(raw)))},
 		MaxTokens: 4096,
 	})

@@ -93,7 +93,7 @@ func isThinkingBetweenToolsErr(err error) bool {
 
 // IsSummaryRequest reports whether req is a side-question context summary call.
 func IsSummaryRequest(req llm.CompletionRequest) bool {
-	return len(req.System) > 0 && req.System[0] == summaryInstruction
+	return len(req.System) > 0 && (req.System[0] == summaryInstruction || strings.HasPrefix(req.System[0], summaryInstruction))
 }
 
 func (b *contextBuilder) summarize(ctx context.Context, prior, text string) (string, error) {
@@ -104,7 +104,8 @@ func (b *contextBuilder) summarize(ctx context.Context, prior, text string) (str
 		if b.calls >= 12 {
 			return "", errors.New("side question context preparation has reached this request's processing limit; narrow the question scope and retry")
 		}
-		overhead := EstimateInputTokens(llm.CompletionRequest{System: []string{summaryInstruction}, Messages: []llm.Message{llm.UserText("[Prior summary]\n" + prior + "\n[New material fragment]\n")}})
+		sumSys := effectiveSummaryInstruction()
+		overhead := EstimateInputTokens(llm.CompletionRequest{System: []string{sumSys}, Messages: []llm.Message{llm.UserText("[Prior summary]\n" + prior + "\n[New material fragment]\n")}})
 		chunkBytes := min(32000, b.window-2048-overhead-512) * 3
 		if chunkBytes < 1024 {
 			return "", ErrContextBudget
@@ -116,7 +117,7 @@ func (b *contextBuilder) summarize(ctx context.Context, prior, text string) (str
 				n--
 			}
 			req = llm.CompletionRequest{
-				System: []string{summaryInstruction}, MaxTokens: 2048,
+				System: []string{sumSys}, MaxTokens: 2048,
 				Messages: []llm.Message{llm.UserText("[Prior summary]\n" + prior + "\n[New material fragment]\n" + text[:n])},
 			}
 			over := EstimateInputTokens(req) + req.MaxTokens + 512 - b.window

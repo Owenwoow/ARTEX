@@ -851,7 +851,7 @@ func capCompressionInput(s string) string {
 // thinking setting avoids sending an unsupported parameter, #550).
 func (c *Compactor) compress(ctx context.Context, g *coldGraph, b block, nodeByID map[int64]*db.Node) (string, error) {
 	req := llm.CompletionRequest{
-		System:    []string{compressionSystem},
+		System:    []string{compressionSystem + languageCompactionSuffix()},
 		Messages:  []llm.Message{llm.UserText(buildCompressionInput(g, b, nodeByID))},
 		MaxTokens: c.maxTokens(),
 	}

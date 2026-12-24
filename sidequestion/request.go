@@ -87,6 +87,6 @@ func assemble(req llm.CompletionRequest, base []llm.Message, summary string, his
 	for _, e := range history {
 		req.Messages = append(req.Messages, exchangeMessages(e)...)
 	}
-	req.Messages = append(req.Messages, llm.UserText(instruction+"\n\nQuestion: "+strings.TrimSpace(question)))
+	req.Messages = append(req.Messages, llm.UserText(effectiveInstruction()+"\n\nQuestion: "+strings.TrimSpace(question)))
 	return req
 }

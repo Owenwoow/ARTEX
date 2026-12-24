@@ -110,10 +110,10 @@ func WrapupTurnsDefault(agentKey string) int {
 func resolveWrapup(agentKey string) string {
 	if override := WrapupOverride(); override != nil {
 		if t, ok := override(agentKey); ok && strings.TrimSpace(t) != "" {
-			return t
+			return t + languageWrapupSuffix()
 		}
 	}
-	return WrapupDefault(agentKey)
+	return WrapupDefault(agentKey) + languageWrapupSuffix()
 }
 
 // resolveWrapupTurns returns the effective wrap-up turn budget: a positive DB
@@ -205,10 +205,13 @@ func TaskTimeoutWrapupDefault(agentKey string) string {
 func resolveTaskTimeoutWrapup(agentKey string) string {
 	if override := WrapupTaskTimeoutOverride(); override != nil {
 		if t, ok := override(agentKey); ok && strings.TrimSpace(t) != "" {
-			return t
+			return t + languageWrapupSuffix()
 		}
 	}
-	return TaskTimeoutWrapupDefault(agentKey)
+	if def := TaskTimeoutWrapupDefault(agentKey); def != "" {
+		return def + languageWrapupSuffix()
+	}
+	return ""
 }
 
 func resolveTaskTimeoutTurns(agentKey string) int {
