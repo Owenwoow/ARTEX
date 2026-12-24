@@ -24,7 +24,7 @@ description: ARTEX 项目专属的开发、Linux 实时调试与正式发布技�
    - 二进制与容器入口默认 `ARTEX_OUTPUT_LANG=zh-CN`；
    - 新增或改动 Prompt、Agent 角色、报告导出字段、系统步骤事件或拦截审批文案时，必须同步维护 `*_zh.go` 中文外挂层与前端 `web/src/i18n/locales/zh-CN.json`，同时确保不破坏上游英文单测与结构解析器（如 `DEBRIEF` 键名、`evidence_quotes` 原文、审批三段式解析）。
 4. **发布必须经原子替换与验活**：只通过 `./scripts/release-local.sh` 更新 `/opt/artex-v2`（先编译、再 `mv -f` 原子替换二进制、同步 `skills/` 与 `wordlists/` 权限 `root:root 0755/0644`、重启 `artex-v2.service`、校验 `/api/health` 与 `[isolation] self-test passed`）。
-5. **Git 边界**：提交与推送必须等待用户明确授权，绝不添加 AI 署名，严禁向只读 `upstream` 推送。
+5. **Git 边界与自动提交推送**：按用户对本项目的明确预设授权，每次完成代码/内容更新、测试与发布验收通过后，自动整理规范 `git commit`（**严禁添加任何 AI 署名**）并执行 `git push origin main` 推送至独立仓库 `Owenwoow/ARTEX`；严禁向只读 `upstream` 推送，严禁对 `main` 执行 `--force`。
 
 ---
 
@@ -121,9 +121,13 @@ CONTENT_ONLY=1 ./scripts/release-local.sh
 
 ---
 
-## 三、收尾与 Git 同步约定
+## 三、自动提交与推送 GitHub（验收通过后自动执行）
 
-- 若在 Linux Remote-SSH 完成开发且 Linux 无直连 GitHub 代理：
-  - 先在 Linux 本地做好 `git commit`（无 AI 署名），再由 Windows 拉取/推送到 `origin/main`；
-  - 若 Linux 已配置代理或 SSH Key，经用户明确授权后直接 `git push origin main`。
-- 汇报时清晰列出：**修改了哪些文件、调试验证结果、测试结果、正式服务 `8790` 当前版本与健康状态、以及磁盘剩余空间**（如根分区低于 2 GB 主动提醒清理）。
+完成步骤 4（测试通过）与步骤 5（正式服务 `8790` 发布验活通过）后，自动执行 Git 提交与推送：
+
+1. **检查变更范围**：执行 `git status -sb` 与 `git diff --stat`，确认无临时文件、明文密钥或 `config.json` / `keys/` / `data/` 混入暂存区。
+2. **规范提交（严禁 AI 署名）**：按 Conventional Commits 风格提交（如 `feat(...)`、`fix(...)`、`docs(...)`），不写 `Co-Authored-By` 等任何 AI 署名。
+3. **推送至独立仓库 `origin/main`**：
+   - 在具备 GitHub 连通性与凭据的环境（如 Windows 本机，或已启用 SSH Agent Forwarding / 代理的 Linux）：直接执行 `git push origin main`。
+   - 若在 Linux Remote-SSH 中因无 GitHub 网络或无推送凭据导致 `git push` 失败：**保留 Linux 本地 commit**，如实汇报推送受阻原因，并在 Windows 端拉回该提交后执行 `git push origin main`（绝不把私钥写入仓库）。
+4. **最终汇报**：清晰列出修改的文件、调试与测试结果、正式服务 `8790` 当前版本与健康状态、Git Commit SHA 与推送结果、以及磁盘剩余空间（低于 2 GB 时主动提醒）。
